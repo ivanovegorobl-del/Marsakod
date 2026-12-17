@@ -1,0 +1,79 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role { USER ADMIN }
+enum OrderStatus { PENDING PAID FAILED CANCELLED REFUNDED }
+enum PaymentStatus { CREATED PENDING SUCCEEDED FAILED REFUNDED }
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String?
+  role         Role     @default(USER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  orders       Order[]
+}
+
+model Game {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  category    String
+  emoji       String   @default("🎮")
+  description String?
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  orders      Order[]
+}
+
+model Order {
+  id                String      @id @default(cuid())
+  publicId          String      @unique
+  userId            String?
+  gameId            String
+  accountIdentifier String
+  amountMinor       Int
+  commissionMinor   Int
+  totalMinor        Int
+  currency          String      @default("RUB")
+  status            OrderStatus @default(PENDING)
+  providerReference String?     @unique
+  checkoutUrl       String?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  user              User?       @relation(fields: [userId], references: [id])
+  game              Game        @relation(fields: [gameId], references: [id])
+  payment           Payment?
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  orderId           String        @unique
+  provider          String
+  providerPaymentId String?       @unique
+  status            PaymentStatus @default(CREATED)
+  rawEvent          Json?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  order             Order         @relation(fields: [orderId], references: [id])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  target    String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+  @@index([createdAt])
+}
